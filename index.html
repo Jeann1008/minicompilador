@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>MiniDraw Compiler - HTML/JS</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      background: #0f172a;
+      color: #e5e7eb;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid #1f2937;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    header h1 {
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+
+    header span {
+      font-size: 0.8rem;
+      color: #9ca3af;
+    }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr);
+      gap: 1rem;
+      padding: 1rem 1.5rem 1.5rem;
+    }
+
+    .panel {
+      background: #020617;
+      border-radius: 0.75rem;
+      border: 1px solid #1f2937;
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+
+    .panel-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #e5e7eb;
+    }
+
+    .panel-subtitle {
+      font-size: 0.75rem;
+      color: #9ca3af;
+    }
+
+    textarea {
+      flex: 1;
+      width: 100%;
+      resize: none;
+      border-radius: 0.5rem;
+      border: 1px solid #1f2937;
+      background: #020617;
+      color: #e5e7eb;
+      padding: 0.75rem;
+      font-family: "JetBrains Mono", "Fira Code", monospace;
+      font-size: 0.85rem;
+      line-height: 1.4;
+    }
+
+    textarea:focus {
+      outline: 1px solid #38bdf8;
+      border-color: #38bdf8;
+    }
+
+    button {
+      background: #38bdf8;
+      color: #020617;
+      border: none;
+      border-radius: 999px;
+      padding: 0.4rem 0.9rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    button:hover {
+      background: #0ea5e9;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    .preview-container {
+      display: grid;
+      grid-template-rows: 260px minmax(0, 1fr);
+      gap: 0.6rem;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .svg-wrapper {
+      background: #020617;
+      border-radius: 0.75rem;
+      border: 1px solid #1f2937;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .svg-wrapper span {
+      position: absolute;
+      top: 0.4rem;
+      left: 0.6rem;
+      font-size: 0.75rem;
+      color: #9ca3af;
+    }
+
+    #svgOutput {
+      background: #020617;
+      max-width: 100%;
+      max-height: 100%;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 0.25rem;
+      margin-bottom: 0.4rem;
+    }
+
+    .tab-btn {
+      padding: 0.2rem 0.6rem;
+      font-size: 0.75rem;
+      border-radius: 999px;
+      border: 1px solid #111827;
+      background: #020617;
+      color: #9ca3af;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: #111827;
+      color: #e5e7eb;
+      border-color: #1f2937;
+    }
+
+    .tab-content {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      border-radius: 0.5rem;
+      border: 1px solid #1f2937;
+      background: #020617;
+      padding: 0.6rem;
+      font-family: "JetBrains Mono", "Fira Code", monospace;
+      font-size: 0.78rem;
+      color: #e5e7eb;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    .badge {
+      border-radius: 999px;
+      padding: 0.05rem 0.45rem;
+      font-size: 0.7rem;
+      border: 1px solid #16a34a33;
+      color: #bbf7d0;
+      background: #16a34a11;
+    }
+
+    footer {
+      font-size: 0.7rem;
+      color: #6b7280;
+      padding: 0.4rem 1.5rem 0.6rem;
+      border-top: 1px solid #020617;
+    }
+
+    @media (max-width: 900px) {
+      main {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>MiniDraw Compiler</h1>
+      <span>Compilador simple con análisis léxico, sintáctico, semántico y generación de SVG</span>
+    </div>
+    <div>
+      <span class="badge">HTML · CSS · JS</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- PANEL DE CÓDIGO FUENTE -->
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">Código fuente (MiniDraw)</div>
+          <div class="panel-subtitle">Ejemplo: PAPER 100, PEN 255 255 255, LINE x1 y1 x2 y2</div>
+        </div>
+        <button id="compileBtn">▶ Compilar (Ctrl+Enter)</button>
+      </div>
+      <textarea id="source" spellcheck="false"></textarea>
+    </section>
+
+    <!-- PANEL DE RESULTADOS -->
+    <section class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Salida del compilador</div>
+      </div>
+      <div class="preview-container">
+        <div class="svg-wrapper">
+          <span>Vista previa SVG</span>
+          <div id="svgContainer"></div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; min-height:0;">
+          <div class="tabs">
+            <button class="tab-btn active" data-tab="tokensTab">Tokens</button>
+            <button class="tab-btn" data-tab="astTab">AST / IR</button>
+            <button class="tab-btn" data-tab="symbolsTab">Tabla de símbolos</button>
+            <button class="tab-btn" data-tab="logTab">Mensajes</button>
+          </div>
+          <div id="tokensTab" class="tab-content active"></div>
+          <div id="astTab" class="tab-content"></div>
+          <div id="symbolsTab" class="tab-content"></div>
+          <div id="logTab" class="tab-content"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Lenguaje soportado: PAPER n · PEN r g b · LINE x1 y1 x2 y2 — Todos los valores son enteros.
+  </footer>
+
+  <script>
+    /***********************
+     * UTILIDAD
+     ***********************/
+    function logMessage(message, isError = false) {
+      const logTab = document.getElementById("logTab");
+      const prefix = isError ? "[ERROR] " : "[INFO] ";
+      logTab.textContent += prefix + message + "\n";
+    }
+
+    function clearOutputs() {
+      ["tokensTab","astTab","symbolsTab","logTab"].forEach(id => {
+        document.getElementById(id).textContent = "";
+      });
+      document.getElementById("svgContainer").innerHTML = "";
+    }
+
+    /***********************
+     * ANALIZADOR LÉXICO
+     ***********************/
+    function tokenize(source) {
+      const tokens = [];
+      const lines = source.split(/\r?\n/);
+
+      const WORD = /^[A-Za-z]+$/;
+      const NUMBER = /^\d+$/;
+
+      for (let lineNum = 0; lineNum < lines.length; lineNum++) {
+        const rawLine = lines[lineNum];
+        const parts = rawLine.trim().split(/\s+/).filter(p => p.length > 0);
+        let col = 1;
+
+        for (const part of parts) {
+          let type;
+          if (WORD.test(part)) {
+            type = "WORD";
+          } else if (NUMBER.test(part)) {
+            type = "NUMBER";
+          } else {
+            throw new Error(`Token inválido "${part}" en línea ${lineNum+1}`);
+          }
+          tokens.push({
+            type,
+            value: part,
+            line: lineNum + 1,
+            col
+          });
+          col += part.length + 1;
+        }
+      }
+
+      return tokens;
+    }
+
+    /***********************
+     * PARSER + SEMÁNTICO
+     ***********************/
+    class Parser {
+      constructor(tokens) {
+        this.tokens = tokens;
+        this.pos = 0;
+        this.ast = { type: "Program", body: [] };
+        this.symbols = {
+          paperSize: null,
+          penColor: null
+        };
+      }
+
+      current() {
+        return this.tokens[this.pos] || null;
+      }
+
+      consume(expectedWord = null) {
+        const token = this.current();
+        if (!token) {
+          throw new Error("Se esperaba más tokens pero se encontró fin de entrada.");
+        }
+        if (expectedWord && token.value.toUpperCase() !== expectedWord.toUpperCase()) {
+          throw new Error(
+            `Se esperaba "${expectedWord}" pero se encontró "${token.value}" en línea ${token.line}`
+          );
+        }
+        this.pos++;
+        return token;
+      }
+
+      consumeNumber() {
+        const tok = this.current();
+        if (!tok || tok.type !== "NUMBER") {
+          const desc = tok ? `"${tok.value}"` : "fin de entrada";
+          throw new Error(
+            `Se esperaba un número pero se encontró ${desc} (línea ${tok ? tok.line : "?"}).`
+          );
+        }
+        this.pos++;
+        return parseInt(tok.value, 10);
+      }
+
+      parseProgram() {
+        while (this.current()) {
+          this.ast.body.push(this.parseCommand());
+        }
+        return { ast: this.ast, symbols: this.symbols };
+      }
+
+      parseCommand() {
+        const tok = this.current();
+        if (!tok) {
+          throw new Error("Comando inesperado al final del programa.");
+        }
+
+        const word = tok.value.toUpperCase();
+
+        switch (word) {
+          case "PAPER":
+            return this.parsePaper();
+          case "PEN":
+            return this.parsePen();
+          case "LINE":
+            return this.parseLine();
+          default:
+            throw new Error(`Instrucción desconocida "${tok.value}" en línea ${tok.line}`);
+        }
+      }
+
+      parsePaper() {
+        const kw = this.consume("PAPER");
+        const size = this.consumeNumber();
+
+        // Semántica
+        if (size <= 0) {
+          throw new Error(`El tamaño de PAPER debe ser positivo (línea ${kw.line}).`);
+        }
+
+        this.symbols.paperSize = size;
+
+        return {
+          type: "PaperStmt",
+          size
+        };
+      }
+
+      parsePen() {
+        const kw = this.consume("PEN");
+        const r = this.consumeNumber();
+        const g = this.consumeNumber();
+        const b = this.consumeNumber();
+
+        [r, g, b].forEach((v) => {
+          if (v < 0 || v > 255) {
+            throw new Error(`Valores de PEN deben estar entre 0 y 255 (línea ${kw.line}).`);
+          }
+        });
+
+        this.symbols.penColor = { r, g, b };
+
+        return {
+          type: "PenStmt",
+          r,
+          g,
+          b
+        };
+      }
+
+      parseLine() {
+        const kw = this.consume("LINE");
+        const x1 = this.consumeNumber();
+        const y1 = this.consumeNumber();
+        const x2 = this.consumeNumber();
+        const y2 = this.consumeNumber();
+
+        if (this.symbols.paperSize === null) {
+          logMessage(
+            `Advertencia: no se ha definido PAPER antes de LINE (línea ${kw.line}). Se usará tamaño por defecto 100.`,
+            false
+          );
+          this.symbols.paperSize = 100;
+        }
+
+        return {
+          type: "LineStmt",
+          x1,
+          y1,
+          x2,
+          y2
+        };
+      }
+    }
+
+    /***********************
+     * GENERACIÓN DE IR
+     * (CÓDIGO INTERMEDIO)
+     ***********************/
+    function buildIR(ast) {
+      const ir = [];
+      for (const node of ast.body) {
+        if (node.type === "PaperStmt") {
+          ir.push({ op: "PAPER", size: node.size });
+        } else if (node.type === "PenStmt") {
+          ir.push({ op: "PEN", r: node.r, g: node.g, b: node.b });
+        } else if (node.type === "LineStmt") {
+          ir.push({
+            op: "LINE",
+            x1: node.x1,
+            y1: node.y1,
+            x2: node.x2,
+            y2: node.y2
+          });
+        }
+      }
+      return ir;
+    }
+
+    /***********************
+     * GENERADOR DE CÓDIGO
+     * (SVG)
+     ***********************/
+    function generateSVG(ir, defaultPaper = 100, defaultPen = { r: 255, g: 255, b: 255 }) {
+      let paperSize = defaultPaper;
+      let pen = { ...defaultPen };
+      const lines = [];
+
+      for (const instr of ir) {
+        switch (instr.op) {
+          case "PAPER":
+            paperSize = instr.size;
+            break;
+          case "PEN":
+            pen = { r: instr.r, g: instr.g, b: instr.b };
+            break;
+          case "LINE":
+            lines.push({
+              x1: instr.x1,
+              y1: instr.y1,
+              x2: instr.x2,
+              y2: instr.y2,
+              color: { ...pen }
+            });
+            break;
+        }
+      }
+
+      let svg = `<svg width="${paperSize}" height="${paperSize}" viewBox="0 0 ${paperSize} ${paperSize}" xmlns="http://www.w3.org/2000/svg">\n`;
+      svg += `  <rect x="0" y="0" width="${paperSize}" height="${paperSize}" fill="black" />\n`;
+
+      for (const line of lines) {
+        const c = line.color;
+        svg += `  <line x1="${line.x1}" y1="${line.y1}" x2="${line.x2}" y2="${line.y2}" stroke="rgb(${c.r},${c.g},${c.b})" stroke-width="2" />\n`;
+      }
+
+      svg += `</svg>`;
+      return svg;
+    }
+
+    /***********************
+     * UI / INTEGRACIÓN
+     ***********************/
+    function renderTokens(tokens) {
+      const tab = document.getElementById("tokensTab");
+      if (!tokens.length) {
+        tab.textContent = "(Sin tokens)";
+        return;
+      }
+      tab.textContent = tokens
+        .map(
+          (t) =>
+            `${t.type}("${t.value}") @ línea ${t.line}`
+        )
+        .join("\n");
+    }
+
+    function renderASTandIR(ast, ir) {
+      const tab = document.getElementById("astTab");
+      tab.textContent = "AST:\n" + JSON.stringify(ast, null, 2) +
+        "\n\nIR (código intermedio):\n" + JSON.stringify(ir, null, 2);
+    }
+
+    function renderSymbols(symbols) {
+      const tab = document.getElementById("symbolsTab");
+      tab.textContent = JSON.stringify(symbols, null, 2);
+    }
+
+    function renderSVG(svgString) {
+      const container = document.getElementById("svgContainer");
+      container.innerHTML = svgString;
+    }
+
+    function compileSource() {
+      clearOutputs();
+      logMessage("Iniciando compilación...");
+
+      const source = document.getElementById("source").value;
+
+      try {
+        // 1. LÉXICO
+        const tokens = tokenize(source);
+        renderTokens(tokens);
+        logMessage("Análisis léxico completado.");
+
+        // 2. PARSER + SEMÁNTICO
+        const parser = new Parser(tokens);
+        const result = parser.parseProgram();
+        const ast = result.ast;
+        const symbols = result.symbols;
+        logMessage("Análisis sintáctico y semántico completado.");
+
+        // 3. IR
+        const ir = buildIR(ast);
+        logMessage("Código intermedio generado.");
+
+        // 4. CÓDIGO FINAL
+        const svg = generateSVG(ir, symbols.paperSize || 100, symbols.penColor || { r: 255, g: 255, b: 255 });
+        renderASTandIR(ast, ir);
+        renderSymbols(symbols);
+        renderSVG(svg);
+        logMessage("Generación de código (SVG) completada.");
+        logMessage("Compilación finalizada con éxito.");
+      } catch (err) {
+        logMessage(err.message, true);
+      }
+    }
+
+    /***********************
+     * TABS
+     ***********************/
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-content").forEach((t) => t.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    /***********************
+     * EVENTOS
+     ***********************/
+    document.getElementById("compileBtn").addEventListener("click", compileSource);
+
+    document.getElementById("source").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.ctrlKey) {
+        e.preventDefault();
+        compileSource();
+      }
+    });
+
+    // Programa de ejemplo al cargar
+    document.getElementById("source").value =
+`PAPER 100
+PEN 255 255 255
+LINE 10 80 50 20
+LINE 50 20 90 80
+LINE 10 80 90 80`;
+  </script>
+</body>
+</html>
